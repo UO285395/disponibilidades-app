@@ -6,3 +6,5 @@ python-jose
 passlib[argon2]
 python-multipart
 pywebpush
+google-auth
+requests
