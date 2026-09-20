@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, HTTPException, Body, Query, Request, Response
+﻿from fastapi import FastAPI, Depends, HTTPException, Body, Query, Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -5263,7 +5263,7 @@ def _device_token_freshness_filter():
 
 def _notify_users_by_ids(db: Session, user_ids: list[int], title: str, body: str, data: dict | None = None):
     if not user_ids:
-        return {"target_users": 0, "tokens": 0, "sent": 0, "failed": 0, "reason": "no_users"}
+        return {"target_users": 0, "tokens": 0, "sent": 0, "failed": 0, "reason": "no_users", "message": result.get("message")}
 
     token_rows = (
         db.query(DeviceToken)
@@ -5488,14 +5488,15 @@ def send_admin_notification(
     db.commit()
 
     return {
-        "ok": True,
-        "scope": scope,
-        "target_users": notify_result["target_users"],
-        "tokens": notify_result["tokens"],
-        "sent": notify_result["sent"],
-        "failed": notify_result["failed"],
-        "reason": notify_result["reason"],
-    }
+    "ok": True,
+    "scope": scope,
+    "target_users": notify_result["target_users"],
+    "tokens": notify_result["tokens"],
+    "sent": notify_result["sent"],
+    "failed": notify_result["failed"],
+    "reason": notify_result["reason"],
+    "message": notify_result.get("message"),
+}
 
 
 def _ensure_event_domain_access(user: User, event: Event, db: Session | None = None):
