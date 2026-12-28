@@ -5263,7 +5263,7 @@ def _device_token_freshness_filter():
 
 def _notify_users_by_ids(db: Session, user_ids: list[int], title: str, body: str, data: dict | None = None):
     if not user_ids:
-        return {"target_users": 0, "tokens": 0, "sent": 0, "failed": 0, "reason": "no_users", "message": result.get("message")}
+        return {"target_users": 0, "tokens": 0, "sent": 0, "failed": 0, "reason": "no_users", "message": None}
 
     token_rows = (
         db.query(DeviceToken)
@@ -5287,6 +5287,7 @@ def _notify_users_by_ids(db: Session, user_ids: list[int], title: str, body: str
         "sent": result["sent"],
         "failed": result["failed"],
         "reason": result["reason"],
+        "message": result.get("message"),
         "web_push_sent": wp["web_push_sent"],
         "web_push_failed": wp["web_push_failed"],
     }
