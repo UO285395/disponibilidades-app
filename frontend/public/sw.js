@@ -1,25 +1,73 @@
 // Service Worker — Disponibilidades
-// Gestiona notificaciones push web (VAPID) y el precacheo básico de la PWA.
-// Compatible con Chrome, Firefox, Edge y Safari (iOS 16.4+ al instalar como app).
+const CACHE_VERSION = "v3";
+const CACHE_NAME = `disponibilidades-${CACHE_VERSION}`;
 
-const CACHE_NAME = "disponibilidades-v1";
+// Recursos del app shell que se precargan al instalar
+const SHELL_ASSETS = ["/", "/manifest.json", "/icon-192.png", "/icon-512.png"];
 
 // ── Instalación ────────────────────────────────────────────────────────────
 self.addEventListener("install", (event) => {
-  // Activa inmediatamente sin esperar a que se cierre la pestaña anterior.
   self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS).catch(() => {}))
+  );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((k) => k !== CACHE_NAME)
-          .map((k) => caches.delete(k))
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
       )
-    ).then(() => self.clients.claim())
+      .then(() => self.clients.claim())
   );
+});
+
+// ── Estrategia de caché ────────────────────────────────────────────────────
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+
+  // Nunca interceptar llamadas a la API ni a otros orígenes
+  if (url.origin !== self.location.origin) return;
+  if (request.method !== "GET") return;
+
+  // Para el HTML de la SPA: network-first, fallback a caché
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(request, clone));
+          return res;
+        })
+        .catch(() => caches.match("/"))
+    );
+    return;
+  }
+
+  // Para assets estáticos (JS, CSS, imágenes, fuentes): cache-first
+  if (
+    url.pathname.startsWith("/assets/") ||
+    url.pathname.endsWith(".png") ||
+    url.pathname.endsWith(".svg") ||
+    url.pathname.endsWith(".ico") ||
+    url.pathname.endsWith(".woff2")
+  ) {
+    event.respondWith(
+      caches.match(request).then(
+        (cached) =>
+          cached ||
+          fetch(request).then((res) => {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(request, clone));
+            return res;
+          })
+      )
+    );
+    return;
+  }
 });
 
 // ── Push notifications ─────────────────────────────────────────────────────
@@ -34,8 +82,8 @@ self.addEventListener("push", (event) => {
   const title = payload.title || "Disponibilidades";
   const options = {
     body: payload.body || "",
-    icon: "/vite.svg",
-    badge: "/vite.svg",
+    icon: "/icon-192.png",
+    badge: "/icon-192.png",
     data: { url: payload.url || "/" },
     vibrate: [200, 100, 200],
     requireInteraction: false,
@@ -43,9 +91,7 @@ self.addEventListener("push", (event) => {
     renotify: true,
   };
 
-  event.waitUntil(
-    self.registration.showNotification(title, options)
-  );
+  event.waitUntil(self.registration.showNotification(title, options));
 });
 
 // ── Clic en la notificación ────────────────────────────────────────────────
@@ -57,7 +103,6 @@ self.addEventListener("notificationclick", (event) => {
     self.clients
       .matchAll({ type: "window", includeUncontrolled: true })
       .then((clientList) => {
-        // Si ya hay una pestaña abierta, enfócala.
         for (const client of clientList) {
           if ("focus" in client) {
             client.focus();
@@ -65,10 +110,7 @@ self.addEventListener("notificationclick", (event) => {
             return;
           }
         }
-        // Si no hay ninguna, abre una nueva.
-        if (self.clients.openWindow) {
-          return self.clients.openWindow(targetUrl);
-        }
+        if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
       })
   );
 });
