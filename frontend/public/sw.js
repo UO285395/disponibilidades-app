@@ -1,5 +1,5 @@
 // Service Worker — Disponibilidades
-const CACHE_VERSION = "v3";
+const CACHE_VERSION = "v4";
 const CACHE_NAME = `disponibilidades-${CACHE_VERSION}`;
 
 // Recursos del app shell que se precargan al instalar
@@ -38,8 +38,10 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(request, clone));
+          if (res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(request, clone));
+          }
           return res;
         })
         .catch(() => caches.match("/"))
@@ -60,8 +62,12 @@ self.addEventListener("fetch", (event) => {
         (cached) =>
           cached ||
           fetch(request).then((res) => {
-            const clone = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(request, clone));
+            // El hosting responde index.html (200) a los assets que ya no existen
+            const isHtml = res.headers.get("content-type")?.includes("text/html");
+            if (res.ok && !isHtml) {
+              const clone = res.clone();
+              caches.open(CACHE_NAME).then((c) => c.put(request, clone));
+            }
             return res;
           })
       )
