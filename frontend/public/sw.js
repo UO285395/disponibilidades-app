@@ -1,9 +1,9 @@
 // Service Worker — Disponibilidades
-const CACHE_VERSION = "v4";
+const CACHE_VERSION = "v5";
 const CACHE_NAME = `disponibilidades-${CACHE_VERSION}`;
 
 // Recursos del app shell que se precargan al instalar
-const SHELL_ASSETS = ["/", "/manifest.json", "/icon-192.png", "/icon-512.png"];
+const SHELL_ASSETS = ["/", "/manifest.json?v=2", "/icon-192.png?v=2", "/icon-512.png?v=2"];
 
 // ── Instalación ────────────────────────────────────────────────────────────
 self.addEventListener("install", (event) => {
@@ -88,8 +88,8 @@ self.addEventListener("push", (event) => {
   const title = payload.title || "Disponibilidades";
   const options = {
     body: payload.body || "",
-    icon: "/icon-192.png",
-    badge: "/icon-192.png",
+    icon: "/icon-192.png?v=2",
+    badge: "/icon-192.png?v=2",
     data: { url: payload.url || "/" },
     vibrate: [200, 100, 200],
     requireInteraction: false,
