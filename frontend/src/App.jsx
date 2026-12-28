@@ -8,6 +8,7 @@ import EventDetail from "./pages/EventDetail.jsx";
 import { getToken, initializeAuthStorage, subscribeAuthChanges } from "./api/api.js";
 import { initMobileNotifications } from "./services/mobileNotifications.js";
 import { initWebPushServiceWorker } from "./services/webPushService.js";
+import InstallPrompt from "./components/InstallPrompt.jsx";
 
 // Lo que un visitante NO necesita se carga solo al entrar. El panel de
 // administración es la mayor parte del código de la app: un visitante que solo
@@ -67,6 +68,7 @@ export default function App() {
 
   return (
     <RouterComponent>
+      <InstallPrompt />
       <Suspense fallback={<PageFallback />}>
         <Routes>
 
