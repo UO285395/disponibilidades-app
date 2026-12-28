@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Box, Button, Group, Stack, Text, Title, ActionIcon } from "@mantine/core";
-import { IconX, IconDeviceMobile, IconBell, IconShare, IconDots } from "@tabler/icons-react";
+import { IconX, IconDeviceMobile, IconBell, IconShare } from "@tabler/icons-react";
 import { Capacitor } from "@capacitor/core";
 import { activateWebPush, isWebPushSupported, isWebPushActive } from "../services/webPushService.js";
 
@@ -160,22 +160,28 @@ export default function InstallPrompt() {
           </Group>
 
           {isIOS() ? (
-            <Stack gap="xs">
-              <Text size="sm" c="dimmed">
-                En Safari, pulsa el botón Compartir y elige{" "}
-                <Text span fw={600} c="dark">"Añadir a pantalla de inicio"</Text>.
-              </Text>
-              <Group gap={6} style={{ background: "var(--mantine-color-gray-0, #f8f9fa)", borderRadius: 8, padding: "8px 12px" }}>
-                <IconShare size={16} color="#228be6" />
-                <Text size="xs">Compartir</Text>
-                <Text size="xs" c="dimmed">→</Text>
-                <IconDots size={16} color="#228be6" />
-                <Text size="xs">Añadir a inicio</Text>
-              </Group>
-              <Button variant="light" size="sm" fullWidth onClick={dismissInstall}>
-                Ya lo tengo instalado
+            <Group grow>
+              <Button variant="light" color="gray" size="sm" onClick={dismissInstall}>
+                Ahora no
               </Button>
-            </Stack>
+              <Button
+                size="sm"
+                leftSection={<IconShare size={16} />}
+                onClick={async () => {
+                  try {
+                    await navigator.share({
+                      title: "Disponibilidades",
+                      url: window.location.origin,
+                    });
+                    dismissInstall();
+                  } catch {
+                    // El usuario canceló el share sheet
+                  }
+                }}
+              >
+                Añadir a inicio
+              </Button>
+            </Group>
           ) : isAndroid() ? (
             <Stack gap="xs">
               <Text size="sm" c="dimmed">
