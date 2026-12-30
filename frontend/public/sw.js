@@ -1,5 +1,5 @@
 // Service Worker — Disponibilidades
-const CACHE_VERSION = "v6";
+const CACHE_VERSION = "v7";
 const CACHE_NAME = `disponibilidades-${CACHE_VERSION}`;
 
 // Recursos del app shell que se precargan al instalar
@@ -15,12 +15,16 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-      )
-      .then(() => self.clients.claim())
+    caches.keys().then(async (keys) => {
+      const antiguas = keys.filter((k) => k !== CACHE_NAME);
+      await Promise.all(antiguas.map((k) => caches.delete(k)));
+      await self.clients.claim();
+      if (!antiguas.length) return; // primera instalación
+      // Al actualizar, recargar las ventanas abiertas para que no sigan en la versión vieja.
+      // Sin await: la navegación espera a que termine la activación.
+      const ventanas = await self.clients.matchAll({ type: "window" });
+      ventanas.forEach((v) => v.navigate(v.url).catch(() => {}));
+    })
   );
 });
 
