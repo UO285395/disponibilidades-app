@@ -68,7 +68,7 @@ export default function App() {
 
   return (
     <RouterComponent>
-      <InstallPrompt />
+      <InstallPrompt hasSession={hasSession} />
       <Suspense fallback={<PageFallback />}>
         <Routes>
 

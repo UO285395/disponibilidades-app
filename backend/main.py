@@ -5030,6 +5030,7 @@ def _send_web_push(endpoint: str, p256dh: str, auth: str, title: str, body: str,
             data=payload,
             vapid_private_key=_VAPID_PRIVATE_KEY,
             vapid_claims={"sub": f"mailto:{_VAPID_CLAIMS_EMAIL}"},
+            timeout=10,
         )
         return True, None
     except Exception as exc:  # noqa: BLE001
@@ -5999,6 +6000,7 @@ def _process_due_event_reminders(db):
                 tokens = _user_active_tokens(db, user.id)
                 if tokens:
                     _send_fcm_notification(tokens, title, body, data={"event_id": str(event.id)})
+                _send_web_push_to_users(db, [user.id], title, body)
             if "email" in channels:
                 to = user.reminder_email or user.email
                 if to:
@@ -6044,6 +6046,7 @@ def _process_availability_reminders(db):
             tokens = _user_active_tokens(db, user.id)
             if tokens:
                 _send_fcm_notification(tokens, title, body)
+            _send_web_push_to_users(db, [user.id], title, body)
             to = user.reminder_email or user.email
             if to:
                 threading.Thread(target=_send_email_simple, args=(to, title, body), daemon=True).start()

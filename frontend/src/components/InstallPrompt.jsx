@@ -3,6 +3,7 @@ import { Box, Button, Group, Stack, Text, Title, ActionIcon } from "@mantine/cor
 import { IconX, IconDeviceMobile, IconBell, IconShare } from "@tabler/icons-react";
 import { Capacitor } from "@capacitor/core";
 import { activateWebPush, isWebPushSupported, isWebPushActive } from "../services/webPushService.js";
+import { request } from "../api/api.js";
 
 const STORAGE_KEY = "install-prompt-dismissed";
 const NOTIF_STORAGE_KEY = "notif-prompt-dismissed";
@@ -26,25 +27,16 @@ function isAndroid() {
   return /Android/i.test(navigator.userAgent);
 }
 
-export default function InstallPrompt() {
-  const [phase, setPhase] = useState(null); // null | "install" | "notifications" | "done"
+export default function InstallPrompt({ hasSession }) {
+  const [phase, setPhase] = useState(null); // null | "install" | "notifications" | "done" | "failed" | "denied"
+  const [installHandled, setInstallHandled] = useState(
+    () => isStandalone() || localStorage.getItem(STORAGE_KEY) === "1"
+  );
   const deferredPromptRef = useRef(null);
+  const enabled = !Capacitor.isNativePlatform() && isMobileBrowser();
 
   useEffect(() => {
-    // No mostrar en APK nativa ni en desktop
-    if (Capacitor.isNativePlatform() || !isMobileBrowser()) return;
-    // No mostrar si ya está instalada como PWA
-    if (isStandalone()) {
-      // Está en standalone: comprobar si necesita activar notificaciones
-      checkNotificationPhase();
-      return;
-    }
-
-    // Ya descartó el banner de instalación
-    if (localStorage.getItem(STORAGE_KEY) === "1") {
-      checkNotificationPhase();
-      return;
-    }
+    if (!enabled || installHandled) return;
 
     // Capturar el evento de instalación de Android/Chrome antes de que desaparezca
     const handleBeforeInstall = (e) => {
@@ -60,20 +52,37 @@ export default function InstallPrompt() {
       clearTimeout(timer);
       window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
     };
-  }, []);
+  }, [enabled, installHandled]);
 
-  function checkNotificationPhase() {
+  // Las notificaciones solo se ofrecen con sesión: la suscripción se guarda por usuario
+  useEffect(() => {
+    if (!enabled || !installHandled || !hasSession) return;
     if (localStorage.getItem(NOTIF_STORAGE_KEY) === "1") return;
-    if (!isWebPushSupported()) return;
-    if (Notification.permission === "granted") return;
-    // Breve retraso para que la app cargue primero
-    setTimeout(() => setPhase("notifications"), 2500);
-  }
+    if (!isWebPushSupported() || Notification.permission === "denied") return;
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      if (await isWebPushActive()) return;
+      try {
+        // Si el servidor no tiene web push configurado, no ofrecerlo
+        await request("/web-push/vapid-public-key", "GET", null, false);
+      } catch {
+        return;
+      }
+      if (!cancelled) setPhase("notifications");
+    }, 2500);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      setPhase((current) => (current === "notifications" ? null : current));
+    };
+  }, [enabled, installHandled, hasSession]);
 
   function dismissInstall() {
     localStorage.setItem(STORAGE_KEY, "1");
     setPhase(null);
-    checkNotificationPhase();
+    setInstallHandled(true);
   }
 
   async function handleAndroidInstall() {
@@ -82,11 +91,7 @@ export default function InstallPrompt() {
       const { outcome } = await deferredPromptRef.current.userChoice;
       deferredPromptRef.current = null;
       if (outcome === "accepted") {
-        localStorage.setItem(STORAGE_KEY, "1");
-        // Esperar a que se instale y luego ofrecer notificaciones
-        setTimeout(() => {
-          setPhase("notifications");
-        }, 1500);
+        dismissInstall();
         return;
       }
     }
@@ -94,12 +99,17 @@ export default function InstallPrompt() {
   }
 
   async function handleEnableNotifications() {
-    const result = await activateWebPush();
+    let result = "error";
+    try {
+      result = await activateWebPush();
+    } catch {
+      // Se muestra como fallo
+    }
     if (result === "subscribed" || result === "denied") {
       localStorage.setItem(NOTIF_STORAGE_KEY, "1");
     }
-    setPhase("done");
-    setTimeout(() => setPhase(null), 2000);
+    setPhase(result === "subscribed" ? "done" : result === "denied" ? "denied" : "failed");
+    setTimeout(() => setPhase(null), result === "subscribed" ? 2000 : 5000);
   }
 
   function dismissNotifications() {
@@ -107,22 +117,26 @@ export default function InstallPrompt() {
     setPhase(null);
   }
 
-  if (!phase || phase === "done") {
-    if (phase === "done") {
-      return (
-        <Box
-          style={{
-            position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 1000,
-            background: "#2f9e44", color: "#fff",
-            padding: "12px 16px", textAlign: "center",
-            fontSize: 14, fontWeight: 500,
-          }}
-        >
-          ✓ Notificaciones activadas
-        </Box>
-      );
-    }
-    return null;
+  if (!phase) return null;
+
+  if (phase === "done" || phase === "failed" || phase === "denied") {
+    const messages = {
+      done: "✓ Notificaciones activadas",
+      failed: "No se pudieron activar las notificaciones. Inténtalo más tarde.",
+      denied: "Has bloqueado las notificaciones. Actívalas en los ajustes del navegador.",
+    };
+    return (
+      <Box
+        style={{
+          position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 1000,
+          background: phase === "done" ? "#2f9e44" : "#c92a2a", color: "#fff",
+          padding: "12px 16px", textAlign: "center",
+          fontSize: 14, fontWeight: 500,
+        }}
+      >
+        {messages[phase]}
+      </Box>
+    );
   }
 
   return (
