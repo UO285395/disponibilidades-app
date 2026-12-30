@@ -1,5 +1,5 @@
 // Service Worker — Disponibilidades
-const CACHE_VERSION = "v5";
+const CACHE_VERSION = "v6";
 const CACHE_NAME = `disponibilidades-${CACHE_VERSION}`;
 
 // Recursos del app shell que se precargan al instalar
@@ -9,7 +9,7 @@ const SHELL_ASSETS = ["/", "/manifest.json?v=2", "/icon-192.png?v=2", "/icon-512
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS).catch(() => {}))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS.map((u) => new Request(u, { cache: "reload" }))).catch(() => {}))
   );
 });
 
@@ -36,7 +36,8 @@ self.addEventListener("fetch", (event) => {
   // Para el HTML de la SPA: network-first, fallback a caché
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request)
+      // no-cache: sin esto el navegador puede servir durante días un index.html antiguo
+      fetch(request, { cache: "no-cache" })
         .then((res) => {
           if (res.ok) {
             const clone = res.clone();
