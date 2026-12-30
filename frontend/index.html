@@ -18,7 +18,31 @@
     <link rel="preconnect" href="https://backend-disponibilidad-production.up.railway.app" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div style="padding:48px 24px;text-align:center;font-family:sans-serif;color:#495057">
+        <p>Cargando…</p>
+        <div id="boot-help" hidden>
+          <p>Está tardando más de lo normal.</p>
+          <button type="button" onclick="repararApp()" style="font-size:16px;padding:10px 20px">Recargar</button>
+        </div>
+      </div>
+    </div>
+    <script>
+      // Borra la caché y el service worker (no la sesión) y vuelve a cargar.
+      window.repararApp = async function () {
+        try {
+          var regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(function (r) { return r.unregister(); }));
+          var keys = await caches.keys();
+          await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+        } catch (e) {}
+        location.reload();
+      };
+      setTimeout(function () {
+        var help = document.getElementById("boot-help");
+        if (help) help.hidden = false;
+      }, 10000);
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
